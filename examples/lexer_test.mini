@@ -1,0 +1,60 @@
+FUNCTION calculateTotal(base: NUMBER, bonus: NUMBER) {
+    LET result: NUMBER = base + bonus * 2 - 4 / 2;
+    IF (result >= 50) {
+        RETURN result;
+    } ELSE {
+        RETURN 0;
+    }
+}
+
+FUNCTION countDown(limit: NUMBER) {
+    LET step: NUMBER = limit;
+    WHILE (step > 0) {
+        SET step = step - 1;
+    }
+    REPEAT (2) {
+        PRINT("tick");
+    }
+    RETURN step;
+}
+
+LET suiteName: STRING = "QUTest Smoke Suite";
+LET threshold: NUMBER = 12.5;
+LET enabled: BOOLEAN = TRUE;
+LET hasError: BOOLEAN = FALSE;
+LET functionHelper: NUMBER = 10;
+
+SET threshold = 15.75;
+PRINT(suiteName);
+PRINT(threshold);
+
+TEST "Score Calculation Test" {
+    INPUT firstValue = 20;
+    INPUT secondValue = 18;
+    INPUT statusText = "Passed";
+
+    LET finalScore: NUMBER = calculateTotal(firstValue, secondValue);
+    EXPECT finalScore == 54;
+    EXPECT finalScore != 0;
+    EXPECT statusText == "Passed";
+    EXPECT enabled == TRUE;
+}
+
+TEST "Threshold Comparison Test" {
+    INPUT current = 10;
+    INPUT maximum = 15.75;
+
+    IF (current < maximum) {
+        PRINT("Below limit");
+    } ELSE {
+        PRINT("Reached limit");
+    }
+
+    LET remaining: NUMBER = countDown(2);
+    EXPECT remaining <= 0;
+    EXPECT maximum >= 15.75;
+    EXPECT hasError == FALSE;
+}
+
+RUN "Score Calculation Test";
+RUN "Threshold Comparison Test";
