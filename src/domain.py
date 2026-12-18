@@ -20,6 +20,7 @@ class TestCase:
 class TestResult:
     name: str
     passed: bool
+    failures: tuple = ()
 
     @property
     def status(self):
@@ -56,7 +57,7 @@ class TestDomain:
         value = self.evaluate(expression, scope)
         if type(value) is not bool:
             raise TypeError('EXPECT must evaluate to BOOLEAN')
-        self._active[-1].append(value)
+        self._active[-1].append((value, expression))
 
     def run(self, name, parent_scope):
         if name not in self.tests:
@@ -68,6 +69,7 @@ class TestDomain:
             self.execute_body(self.tests[name].body, scope)
         finally:
             self._active.pop()
-        result = TestResult(name, all(checks))
+        failures = tuple(expr for value, expr in checks if not value)
+        result = TestResult(name, not failures, failures)
         self.results.append(result)
         return result

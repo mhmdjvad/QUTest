@@ -302,19 +302,23 @@ def main() -> int:
     args = parser.parse_args()
 
     if args.run:
-        if not args.file or not args.runtime:
-            parser.error("--run requires a source file and --runtime MODULE; no interpreter is bundled")
+        if not args.file:
+            parser.error("--run requires a source file")
         try:
             try:
                 from integration import DomainAdapter
             except ImportError:
                 from .integration import DomainAdapter
             program = Parser(Lexer(Path(args.file).read_text(encoding="utf-8")).tokenize()).parse()
-            runtime = importlib.import_module(args.runtime).create_runtime()
+            runtime = importlib.import_module(args.runtime or ("src.interpreter" if __package__ else "interpreter")).create_runtime()
             adapter = DomainAdapter(runtime)
             runtime.execute_program(program, adapter)
             for result in adapter.domain.results:
                 print(f"{result.status}: {result.name}")
+                for expression in result.failures:
+                    span = getattr(expression, "span", None)
+                    location = f" at line {span.start.line}, column {span.start.column}" if span else ""
+                    print(f"  EXPECT{location}: expected TRUE, actual FALSE")
             return 1 if any(not result.passed for result in adapter.domain.results) else 0
         except Exception as err:
             print(f"Execution error: {err}", file=sys.stderr)
