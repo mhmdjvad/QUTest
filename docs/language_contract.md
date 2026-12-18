@@ -4,7 +4,6 @@
 - **Domain:** Software Testing DSL
 - **Implementation Language:** Python 3 (3.10+, verified on Python 3.12)
 - **Execution Interface:** Command Line Interface (CLI)
-- **Status:** Lexer implemented; Language Contract and AST finalized; Parser and Interpreter pending
 
 ---
 
