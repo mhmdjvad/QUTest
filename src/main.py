@@ -8,11 +8,15 @@ try:
     from ast_nodes import ASTNode, Program
     from lexer import Lexer, LexerError
     from parser import Parser, ParserError
+    from interpreter import Interpreter, InterpreterError
+    from semantic import SemanticAnalyzer, SemanticError
     from tokens import Token, TokenType
 except ImportError:
     from .ast_nodes import ASTNode, Program
     from .lexer import Lexer, LexerError
     from .parser import Parser, ParserError
+    from .interpreter import Interpreter, InterpreterError
+    from .semantic import SemanticAnalyzer, SemanticError
     from .tokens import Token, TokenType
 
 
@@ -106,6 +110,23 @@ def parse_file(file_path: Path) -> int:
     print(format_ast(program))
     print(f"\nTotal top-level declarations: {len(program.declarations)}")
     return 0
+
+
+def process_file(file_path: Path, check_only: bool) -> int:
+    try:
+        source = file_path.read_text(encoding="utf-8")
+        program = Parser(Lexer(source).tokenize()).parse()
+        if check_only:
+            SemanticAnalyzer().analyze(program)
+            print("Semantic analysis passed")
+            return 0
+        results = Interpreter().execute(program)
+        for name, passed in results:
+            print(f"[{'PASS' if passed else 'FAIL'}] {name}")
+        return int(any(not passed for _, passed in results))
+    except (OSError, UnicodeError, LexerError, ParserError, SemanticError, InterpreterError) as err:
+        print(f"{type(err).__name__}: {err}", file=sys.stderr)
+        return 1
 
 
 def run_lexer_tests() -> bool:
@@ -257,13 +278,13 @@ def run_lexer_tests() -> bool:
     return all_passed
 
 
-def run_parser_tests() -> bool:
-    """Run the QUTest Parser unit test suite."""
-    print("\n=== Running QUTest Parser Tests ===")
+def run_unit_tests() -> bool:
+    """Run the QUTest unit test suite."""
+    print("\n=== Running QUTest Unit Tests ===")
     project_root = Path(__file__).resolve().parent.parent
     tests_dir = project_root / "tests"
     if not tests_dir.exists():
-        print(f"[FAIL] Parser test directory not found: {tests_dir}")
+        print(f"[FAIL] Unit test directory not found: {tests_dir}")
         return False
 
     suite = unittest.defaultTestLoader.discover(
@@ -272,7 +293,7 @@ def run_parser_tests() -> bool:
         top_level_dir=str(tests_dir),
     )
     if suite.countTestCases() == 0:
-        print(f"[FAIL] No parser tests discovered in {tests_dir}")
+        print(f"[FAIL] No unit tests discovered in {tests_dir}")
         return False
 
     runner = unittest.TextTestRunner(stream=sys.stdout, verbosity=2)
@@ -282,32 +303,38 @@ def run_parser_tests() -> bool:
 
 def main() -> int:
     parser = argparse.ArgumentParser(
-        description="QUTest Frontend (Lexer and Parser)"
+        description="QUTest"
     )
     parser.add_argument(
         "file",
         nargs="?",
         help="Optional path to a QUTest source file (defaults to examples/lexer_test.mini)",
     )
-    parser.add_argument(
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--check", action="store_true", help="Check semantics without execution")
+    mode.add_argument("--run", action="store_true", help="Check and execute the program")
+    mode.add_argument(
         "--tests-only",
         action="store_true",
-        help="Run only the built-in Lexer and Parser tests",
+        help="Run only the built-in Lexer and unit tests",
     )
     args = parser.parse_args()
 
+    if args.check or args.run:
+        return process_file(Path(args.file) if args.file else DEFAULT_SAMPLE_PATH, args.check)
+
     if args.tests_only:
         lexer_ok = run_lexer_tests()
-        parser_ok = run_parser_tests()
-        return 0 if (lexer_ok and parser_ok) else 1
+        unit_ok = run_unit_tests()
+        return 0 if (lexer_ok and unit_ok) else 1
 
     if args.file:
         return parse_file(Path(args.file))
 
     exit_code = parse_file(DEFAULT_SAMPLE_PATH)
     lexer_ok = run_lexer_tests()
-    parser_ok = run_parser_tests()
-    return 0 if (exit_code == 0 and lexer_ok and parser_ok) else 1
+    unit_ok = run_unit_tests()
+    return 0 if (exit_code == 0 and lexer_ok and unit_ok) else 1
 
 
 if __name__ == "__main__":
