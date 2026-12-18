@@ -1,0 +1,11 @@
+FUNCTION computeTotal(price: NUMBER, quantity: NUMBER) {
+    RETURN price * quantity + 5 - 4 / 2;
+}
+
+TEST "Total Price Calculation" {
+    INPUT unitPrice = 10;
+    INPUT count = 3;
+    EXPECT computeTotal(unitPrice, count) == 33;
+}
+
+RUN "Total Price Calculation";
