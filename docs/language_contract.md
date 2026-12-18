@@ -66,15 +66,15 @@ Domain-specific runtime/semantic errors:
 - **Pass / Fail Rule**: A test execution results in `PASS` if all executed `EXPECT` statements in the test evaluate to `TRUE`; otherwise `FAIL`.
 - **Unsupported Features**: Logical `AND` and `OR` operators, user-defined types beyond `NUMBER`/`STRING`/`BOOLEAN`, and extra loop/control constructs outside this specification are intentionally excluded.
 
-#### Semantic Placement Restrictions (For Parser / Semantic Analyzer)
+#### Semantic Placement Restrictions (Enforced by Parser)
 
-The shared EBNF keeps `domain_statement` inside `statement` so the grammar remains concise and consistent. The future Parser or Semantic Analyzer must enforce these structural placement rules:
+The shared EBNF keeps `domain_statement` inside `statement` so the grammar remains concise and consistent. The `Parser` (`QUTest/src/parser.py`) enforces these structural placement rules during parsing (raising `ParserError` on violations):
 
-- **`TEST` placement:** `TEST` declarations are allowed **only** at the top-level program scope (`Program.declarations`).
+- **`TEST` placement:** `TEST` declarations are allowed **only** at the top-level program scope (`Program.declarations`, outside any block).
 - **No nested `TEST`:** Nested `TEST` declarations (inside another `TEST` block, inside a `FUNCTION` body, or inside `IF`/`ELSE`/`WHILE`/`REPEAT` blocks) are invalid.
-- **`INPUT` and `EXPECT` placement:** `INPUT` and `EXPECT` statements are allowed **only** inside a `TEST` block (never at top-level program scope or inside a `FUNCTION` body).
-- **`RUN` placement:** `RUN` statements are allowed **only** at the top-level program scope (`Program.declarations`).
-- **No `RUN` inside `TEST`:** Placing `RUN` inside a `TEST` block (as well as inside a `FUNCTION` body or nested control-flow block) is invalid.
+- **`INPUT` and `EXPECT` placement:** `INPUT` and `EXPECT` statements are allowed **only** inside a `TEST` block (including control-flow blocks nested inside that `TEST` block; never at top-level program scope, inside a `FUNCTION` body, or inside top-level control-flow blocks).
+- **`RUN` placement:** `RUN` statements are allowed **only** at the top-level program scope (`Program.declarations`, outside any block).
+- **No `RUN` inside `TEST`:** Placing `RUN` inside a `TEST` block (as well as inside a `FUNCTION` body or any nested control-flow block) is invalid.
 
 ### 1.5 Variable Scope Rules
 
@@ -185,7 +185,7 @@ arguments ::= expression ("," expression)*
 
 - **Non-chainable relational operators:** Both `equality` (`==`, `!=`) and `comparison` (`<`, `>`, `<=`, `>=`) allow at most one operator application (`?` rather than `*`), making expressions such as `a < b < c` or `a == b == c` syntactically invalid.
 - **No logical `AND` / `OR`:** Boolean combination operators (`AND`, `OR`, `&&`, `||`, `!`) are not part of the grammar.
-- **Semantic placement rules:** Placement restrictions (`TEST` and `RUN` only at top-level program scope; no nested `TEST` or `RUN` inside `TEST`; `INPUT` and `EXPECT` only inside `TEST` blocks) are semantic/contextual rules enforced by the future Parser or Semantic Analyzer rather than separate grammar productions for `block`.
+- **Semantic placement rules:** Placement restrictions (`TEST` and `RUN` only at top-level program scope; no nested `TEST` or `RUN` inside `TEST`; `INPUT` and `EXPECT` only inside `TEST` blocks) are contextual rules enforced directly by the `Parser` (`src/parser.py`) rather than separate grammar productions for `block`.
 - **Boolean literal mapping:** In the lexical layer (`src/tokens.py`), `BOOLEAN_LITERAL` corresponds to `TokenType.TRUE | TokenType.FALSE`.
 
 ---
@@ -364,15 +364,32 @@ Implemented in `QUTest/src/ast_nodes.py` using Python standard-library `@datacla
 
 ---
 
-## 6. Parser API Contract (Not Implemented)
+## 6. Parser API Contract
 
-The future recursive-descent `Parser` (to be placed in `src/parser.py`) consumes a token stream produced by `Lexer.tokenize()` and returns AST nodes defined in `src/ast_nodes.py`.
+Implemented in `QUTest/src/parser.py`. The recursive-descent `Parser` consumes a token stream produced by `Lexer.tokenize()`, enforces grammar and contextual placement rules, and returns AST nodes defined in `QUTest/src/ast_nodes.py`.
 
-### 6.1 Required Public Interface
+### 6.1 Public Interface
 
 ```python
+class ParserError(Exception):
+    message: str
+    line: int
+    column: int
+    position: SourcePosition
+    token: Token | None
+
+    def __init__(
+        self,
+        message: str,
+        line: int,
+        column: int,
+        token: Token | None = None,
+    ) -> None:
+        ...
+
+
 class Parser:
-    def __init__(self, tokens: list[Token]):
+    def __init__(self, tokens: list[Token]) -> None:
         ...
 
     def parse(self) -> Program:
@@ -397,17 +414,18 @@ class Parser:
 
 | Method | Input / Precondition | Output | Responsibility |
 |---|---|---|---|
-| `__init__(self, tokens: list[Token])` | Non-empty `list[Token]` ending with `TokenType.EOF` | `None` | Initializes token stream and cursor index (`0`) |
-| `parse(self) -> Program` | Positioned at start of token list | `Program` | Parses zero or more declarations via `parse_declaration()` until `TokenType.EOF` |
+| `__init__(self, tokens: list[Token])` | `list[Token]` (typically from `Lexer.tokenize()`, ending with `TokenType.EOF`) | `None` | Initializes token stream, cursor index (`0`), and contextual placement tracking (`_block_depth`, `_in_test`); safely synthesizes `EOF` via `_eof_fallback()` if an empty or non-EOF-terminated list is passed |
+| `parse(self) -> Program` | Positioned at start of token list | `Program` | Parses zero or more declarations via `parse_declaration()` until `TokenType.EOF`; spans from the first declaration's start to the last declaration's exclusive end (or the `EOF` token span when empty) |
 | `parse_declaration(self) -> Declaration` | Current token starts a declaration | `FunctionDecl` or `Statement` | Dispatches to `_parse_function_decl()` on `TokenType.FUNCTION`; otherwise delegates to `parse_statement()` |
-| `parse_statement(self) -> Statement` | Current token starts a statement | `Statement` subclass | Dispatches on leading keyword (`LET`, `SET`, `IF`, `WHILE`, `REPEAT`, `PRINT`, `RETURN`, `TEST`, `INPUT`, `EXPECT`, `RUN`) or `IDENTIFIER` (`ExpressionStmt`); raises `ParserError` on invalid tokens. Either the Parser or Semantic Analyzer validates placement restrictions (`TEST`/`RUN` top-level only; `INPUT`/`EXPECT` inside `TEST` only) |
-| `parse_block(self) -> Block` | Current token is `TokenType.LBRACE` | `Block` | Consumes `{`, parses zero or more statements via `parse_statement()` until `}`, and consumes `}`; spans from `{` start to `}` exclusive end (`Token.end_line`, `Token.end_column`) |
+| `parse_statement(self) -> Statement` | Current token starts a statement | `Statement` subclass | Dispatches on leading keyword (`LET`, `SET`, `IF`, `WHILE`, `REPEAT`, `PRINT`, `RETURN`, `TEST`, `INPUT`, `EXPECT`, `RUN`) or `IDENTIFIER` (`ExpressionStmt`); rejects `FUNCTION` inside blocks and raises `ParserError` on invalid tokens or placement violations (`TEST`/`RUN` top-level only; `INPUT`/`EXPECT` inside `TEST` only) |
+| `parse_block(self) -> Block` | Current token is `TokenType.LBRACE` | `Block` | Increments `_block_depth` (restored via `try ... finally`), consumes `{`, parses zero or more statements via `parse_statement()` until `}`, and consumes `}`; spans from `{` start to `}` exclusive end (`Token.end_line`, `Token.end_column`) |
 | `parse_expression(self) -> Expression` | Current token starts an expression | `Expression` subclass | Entry point for expressions; delegates to `_parse_equality()` |
 
-### 6.3 Recommended Internal Parsing Methods
+### 6.3 Internal Parsing Methods and Span Behavior
 
-- **Declarations & Statements:**
-  - `_parse_function_decl(self) -> FunctionDecl`: parses `"FUNCTION" IDENTIFIER "(" parameters? ")" block` and parameter type annotations.
+- **Declarations, Statements & Helpers:**
+  - `_parse_optional_type(self) -> ValueType | None` and `_parse_parameter(self) -> Parameter`: parse optional `: NUMBER | STRING | BOOLEAN` annotations and function parameters.
+  - `_parse_function_decl(self) -> FunctionDecl`: parses `"FUNCTION" IDENTIFIER "(" parameters? ")" block`.
   - `_parse_variable_decl(self) -> VariableDecl`: parses `"LET" IDENTIFIER (":" type)? "=" expression ";"`.
   - `_parse_assignment(self) -> Assignment`: parses `"SET" IDENTIFIER "=" expression ";"`.
   - `_parse_if_stmt(self) -> IfStmt`: parses `"IF" "(" expression ")" block ("ELSE" block)?`.
@@ -416,18 +434,24 @@ class Parser:
   - `_parse_print_stmt(self) -> PrintStmt`: parses `"PRINT" "(" expression ")" ";"`.
   - `_parse_return_stmt(self) -> ReturnStmt`: parses `"RETURN" expression? ";"`.
   - `_parse_expression_stmt(self) -> ExpressionStmt`: parses `function_call ";"`.
-  - `_parse_test_decl(self) -> TestDecl`: parses `"TEST" STRING_LITERAL block` (enforces top-level-only placement in Parser or Semantic Analyzer).
-  - `_parse_input_decl(self) -> InputDecl`: parses `"INPUT" IDENTIFIER "=" expression ";"` (enforces inside-`TEST`-only placement in Parser or Semantic Analyzer).
-  - `_parse_expect_stmt(self) -> ExpectStmt`: parses `"EXPECT" expression ";"` (enforces inside-`TEST`-only placement in Parser or Semantic Analyzer).
-  - `_parse_run_stmt(self) -> RunStmt`: parses `"RUN" STRING_LITERAL ";"` (enforces top-level-only placement in Parser or Semantic Analyzer).
+  - `_parse_test_decl(self) -> TestDecl`: parses `"TEST" STRING_LITERAL block`; enforces top-level placement (`_block_depth == 0` and `not _in_test`) and enters `_in_test` context for the block body.
+  - `_parse_input_decl(self) -> InputDecl`: parses `"INPUT" IDENTIFIER "=" expression ";"`; enforces `_in_test` placement.
+  - `_parse_expect_stmt(self) -> ExpectStmt`: parses `"EXPECT" expression ";"`; enforces `_in_test` placement.
+  - `_parse_run_stmt(self) -> RunStmt`: parses `"RUN" STRING_LITERAL ";"`; enforces top-level placement (`_block_depth == 0` and `not _in_test`).
 - **Expression Precedence Hierarchy (lowest to highest):**
-  - `_parse_equality(self) -> Expression`: `comparison (("==" | "!=") comparison)?` (non-associative single `if`, not `while`).
-  - `_parse_comparison(self) -> Expression`: `additive (("<" | ">" | "<=" | ">=") additive)?` (non-associative single `if`, not `while`).
-  - `_parse_additive(self) -> Expression`: `multiplicative (("+" | "-") multiplicative)*` (`while` loop for left-to-right associativity).
-  - `_parse_multiplicative(self) -> Expression`: `unary (("*" | "/") unary)*` (`while` loop for left-to-right associativity).
+  - `_parse_equality(self) -> Expression`: delegates to `_parse_non_associative_binary()` for `==` and `!=`.
+  - `_parse_comparison(self) -> Expression`: delegates to `_parse_non_associative_binary()` for `<`, `>`, `<=`, `>=`. Both equality and comparison use a single `if` match plus a follow-up check that raises `ParserError` on chained operators (including direct `parse_expression()` calls such as `1 < 2 < 3` or `1 == 2 == 3`).
+  - `_parse_additive(self) -> Expression`: delegates to `_parse_left_associative_binary()` (`while` loop) for `+` and `-`.
+  - `_parse_multiplicative(self) -> Expression`: delegates to `_parse_left_associative_binary()` (`while` loop) for `*` and `/`.
   - `_parse_unary(self) -> Expression`: `("+" | "-") unary | primary` (recursive call for right-to-left associativity).
-  - `_parse_primary(self) -> Expression`: handles `IDENTIFIER` lookahead for `(` (`_parse_function_call`) vs variable `Identifier`, `NUMBER_LITERAL`, `STRING_LITERAL`, `TRUE`/`FALSE` (`Literal(bool)`), or parenthesized `"(" expression ")"`.
+  - `_parse_primary(self) -> Expression`: handles `IDENTIFIER` lookahead for `(` (`_parse_function_call`) vs variable `Identifier`, `NUMBER_LITERAL`, `STRING_LITERAL`, `TRUE`/`FALSE` (`Literal(value=True/False)`), or parenthesized `"(" expression ")"` (updating the returned expression's `span` to span from `(` start to `)` exclusive end so composite parent expressions cover all tokens).
   - `_parse_function_call(self) -> FunctionCall`: parses `IDENTIFIER "(" arguments? ")"`.
+
+### 6.4 CLI Integration and Verification
+
+- **CLI Frontend (`QUTest/src/main.py`):** Tokenizes and parses QUTest source files (`parse_file`, printing tokens and the parsed AST via `format_ast` without executing programs), and runs both the built-in Lexer tests (`run_lexer_tests`) and Parser tests (`run_parser_tests`) under `--tests-only`.
+- **Parser Test Suite (`QUTest/tests/test_parser.py`):** `unittest` suite covering grammar constructs, operator precedence/associativity, `SourceSpan` accuracy, contextual placement errors, chained comparison/equality errors, syntax error positions, and AST verification for `examples/example_1.qut` and `examples/example_2.qut`.
+- **Pending Phase:** Runtime execution (`TESTCASE`, `TESTRESULT`, `DuplicateTestError`, `UnknownTestError`, scope evaluation, and `RUN` execution described in Sections 1.3–1.5) belongs to the future Interpreter phase.
 
 ---
 
