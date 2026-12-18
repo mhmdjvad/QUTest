@@ -1,0 +1,39 @@
+FUNCTION sumUpTo(limit: NUMBER) {
+    LET total: NUMBER = 0;
+    LET current = 1;
+    WHILE (current <= limit) {
+        SET total = total + current;
+        SET current = current + 1;
+    }
+    RETURN total;
+}
+
+FUNCTION reportStatus(passed: BOOLEAN) {
+    IF (passed) {
+        PRINT("OK");
+    } ELSE {
+        PRINT("FAIL");
+    }
+}
+
+LET target: NUMBER = 4;
+LET expectedSum: NUMBER = 10;
+
+TEST "Sum Up To Four" {
+    INPUT n = target;
+    LET actual: NUMBER = sumUpTo(n);
+    IF (actual == expectedSum) {
+        reportStatus(TRUE);
+    } ELSE {
+        reportStatus(FALSE);
+    }
+    EXPECT actual == expectedSum;
+}
+
+TEST "Zero Limit Edge Case" {
+    INPUT n = 0;
+    EXPECT sumUpTo(n) == 0;
+}
+
+RUN "Sum Up To Four";
+RUN "Zero Limit Edge Case";

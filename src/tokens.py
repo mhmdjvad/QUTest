@@ -103,15 +103,18 @@ SINGLE_CHAR_TOKENS: dict[str, TokenType] = {
 
 @dataclass(frozen=True)
 class Token:
-    """Represents a single lexical token with its source position."""
+    """Represents a single lexical token with its start and exclusive end positions."""
 
     type: TokenType
     value: Any
     line: int
     column: int
+    end_line: int
+    end_column: int
 
     def __str__(self) -> str:
         return (
             f"Token(type={self.type.name}, value={self.value!r}, "
-            f"line={self.line}, column={self.column})"
+            f"line={self.line}, column={self.column}, "
+            f"end_line={self.end_line}, end_column={self.end_column})"
         )

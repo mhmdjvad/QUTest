@@ -100,7 +100,14 @@ class Lexer:
 
         lexeme = "".join(chars)
         token_type = KEYWORDS.get(lexeme, TokenType.IDENTIFIER)
-        return Token(token_type, lexeme, start_line, start_col)
+        return Token(
+            token_type,
+            lexeme,
+            start_line,
+            start_col,
+            self.line,
+            self.column,
+        )
 
     def _read_number(self) -> Token:
         start_line = self.line
@@ -152,7 +159,14 @@ class Lexer:
 
         lexeme = "".join(chars)
         value: int | float = float(lexeme) if has_dot else int(lexeme)
-        return Token(TokenType.NUMBER_LITERAL, value, start_line, start_col)
+        return Token(
+            TokenType.NUMBER_LITERAL,
+            value,
+            start_line,
+            start_col,
+            self.line,
+            self.column,
+        )
 
     def _read_string(self) -> Token:
         start_line = self.line
@@ -176,6 +190,8 @@ class Lexer:
                     "".join(chars),
                     start_line,
                     start_col,
+                    self.line,
+                    self.column,
                 )
 
             if curr == "\\":
@@ -202,21 +218,42 @@ class Lexer:
 
         if curr is not None and curr in SINGLE_CHAR_TOKENS:
             self._advance()
-            return Token(SINGLE_CHAR_TOKENS[curr], curr, start_line, start_col)
+            return Token(
+                SINGLE_CHAR_TOKENS[curr],
+                curr,
+                start_line,
+                start_col,
+                self.line,
+                self.column,
+            )
 
         if curr is not None and curr in TWO_CHAR_OPERATORS:
             eq_type, single_type = TWO_CHAR_OPERATORS[curr]
             self._advance()
             if self._current_char() == "=":
                 self._advance()
-                return Token(eq_type, curr + "=", start_line, start_col)
+                return Token(
+                    eq_type,
+                    curr + "=",
+                    start_line,
+                    start_col,
+                    self.line,
+                    self.column,
+                )
             if single_type is None:
                 raise LexerError(
                     f"Unexpected character {curr!r} (expected '{curr}=')",
                     start_line,
                     start_col,
                 )
-            return Token(single_type, curr, start_line, start_col)
+            return Token(
+                single_type,
+                curr,
+                start_line,
+                start_col,
+                self.line,
+                self.column,
+            )
 
         self._advance()
         raise LexerError(f"Unexpected character {curr!r}", start_line, start_col)
@@ -227,7 +264,14 @@ class Lexer:
 
         curr = self._current_char()
         if curr is None:
-            return Token(TokenType.EOF, None, self.line, self.column)
+            return Token(
+                TokenType.EOF,
+                None,
+                self.line,
+                self.column,
+                self.line,
+                self.column,
+            )
 
         if _is_identifier_start(curr):
             return self._read_identifier_or_keyword()
