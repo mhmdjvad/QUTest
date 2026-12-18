@@ -1,15 +1,21 @@
-# Domain integration contract
+# Interpreter integration contract
 
-The parser and interpreter contracts are pending. The interpreter owns AST nodes,
-expression evaluation, scope creation and dispatch. Construct `TestDomain` with
-`execute_body(body, scope)`, `evaluate(expression, scope)`, `new_scope(parent)`
-and `bind_input(scope, name, value)`. Dispatch TEST to `test(name, body)`, INPUT
-to `input(name, expression, scope)`, EXPECT to `expect(expression, scope)`, and
-RUN to `run(name, scope)` in source order. Display each returned result's name
-and status. Scope creation must isolate test-local bindings while permitting the
-interpreter's normal access to outer definitions. Exceptions propagate to the CLI.
-A test with no EXPECT passes vacuously. Multiple EXPECTs all execute and any
-false value makes the result FAIL. A runtime error is not a test failure.
+The parser produces Program, Block, TestDecl(name, body), InputDecl(name, value),
+ExpectStmt(condition), and RunStmt(test_name). DomainAdapter.dispatch(node, scope)
+connects these four domain statements to the existing TestDomain. The runtime owns
+all ordinary statements, expressions, function calls and scopes; it must dispatch
+domain statements in source order, including those nested inside a test block.
 
-The existing CLI remains a lexer CLI until the real parser and interpreter are
-available. The example files are integration fixtures and cannot yet be executed.
+A runtime module supplied on the Python import path exposes create_runtime(). Its
+object implements execute_program(program, adapter), execute_body(block, scope),
+evaluate(expression, scope), new_scope(parent), and bind_input(scope, name, value).
+execute_program retains the adapter for execute_body and calls adapter.dispatch
+for each domain statement. A new scope isolates test-local bindings while allowing
+normal access to outer definitions. Exceptions propagate to the CLI. All EXPECTs
+execute, an empty set passes, and runtime errors are not test failures.
+
+Run `python src/main.py --run --runtime MODULE examples/pass.mini`. Exit status is
+0 if all RUN results pass, 1 if any fail, and 2 for execution errors. The CLI
+requires a runtime explicitly: no interpreter is bundled and the test runtime is
+only a contract double, not a language implementation. Without --run the existing
+frontend continues to show tokens and AST. `--tests-only` runs the full suite.

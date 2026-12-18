@@ -1,4 +1,5 @@
 import argparse
+import importlib
 from dataclasses import fields, is_dataclass
 import sys
 import unittest
@@ -262,6 +263,8 @@ def run_parser_tests() -> bool:
     print("\n=== Running QUTest Parser Tests ===")
     project_root = Path(__file__).resolve().parent.parent
     tests_dir = project_root / "tests"
+    if str(project_root) not in sys.path:
+        sys.path.insert(0, str(project_root))
     if not tests_dir.exists():
         print(f"[FAIL] Parser test directory not found: {tests_dir}")
         return False
@@ -294,7 +297,30 @@ def main() -> int:
         action="store_true",
         help="Run only the built-in Lexer and Parser tests",
     )
+    parser.add_argument("--run", action="store_true", help="Execute using an explicitly supplied runtime adapter")
+    parser.add_argument("--runtime", help="Python module exposing create_runtime()")
     args = parser.parse_args()
+
+    if args.run:
+        if not args.file or not args.runtime:
+            parser.error("--run requires a source file and --runtime MODULE; no interpreter is bundled")
+        try:
+            try:
+                from integration import DomainAdapter
+            except ImportError:
+                from .integration import DomainAdapter
+            program = Parser(Lexer(Path(args.file).read_text(encoding="utf-8")).tokenize()).parse()
+            runtime = importlib.import_module(args.runtime).create_runtime()
+            adapter = DomainAdapter(runtime)
+            runtime.execute_program(program, adapter)
+            for result in adapter.domain.results:
+                print(f"{result.status}: {result.name}")
+            return 1 if any(not result.passed for result in adapter.domain.results) else 0
+        except Exception as err:
+            print(f"Execution error: {err}", file=sys.stderr)
+            return 2
+    if args.runtime:
+        parser.error("--runtime requires --run")
 
     if args.tests_only:
         lexer_ok = run_lexer_tests()
