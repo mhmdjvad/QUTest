@@ -286,11 +286,11 @@ The existing Lexer and Token definitions remain aligned with the grammar, with t
 1. **`BOOLEAN_LITERAL` EBNF terminal vs. `TokenType.TRUE` / `TokenType.FALSE`:**
    The EBNF writes `BOOLEAN_LITERAL` in `primary`, whereas `src/tokens.py` represents boolean literals as two distinct token types: `TokenType.TRUE` and `TokenType.FALSE`. Moreover, `Lexer._read_identifier_or_keyword` stores `Token.value` as the string `"TRUE"` or `"FALSE"` rather than a Python `bool`. The Lexer does not need to change; the Parser must accept either `TokenType.TRUE` or `TokenType.FALSE` for `BOOLEAN_LITERAL` and construct `Literal(value=True/False, span=...)`.
 2. **No comment syntax:**
-   `Lexer` has no comment rule. `#` raises `LexerError` (verified in `src/main.py` tests), and `//` is tokenized as two `DIVIDE` tokens. QUTest programs and examples must therefore not contain comments.
+   `Lexer` has no comment rule. `#` raises `LexerError` (verified in `tests/test_lexer.py`), and `//` is tokenized as two `DIVIDE` tokens. QUTest programs and examples must therefore not contain comments.
 3. **Unrecognized string escape sequences:**
    If a string contains an escape sequence not in `STRING_ESCAPES` (e.g., `\x`), `Lexer._read_string` retains the backslash and character (`"\\x"`) instead of raising `LexerError`.
 4. **Prior documentation file:**
-   `docs/Grammers.md` was the initial Persian Phase-1 draft (leaving expression precedence rules to the shared grammar). This `docs/language_contract.md` document is the finalized, authoritative contract.
+   `docs/Grammers.md` is the Persian design overview aligned with this document. This `docs/language_contract.md` file is the detailed, authoritative technical contract.
 
 ---
 
@@ -305,7 +305,7 @@ Implemented in `QUTest/src/ast_nodes.py` using Python standard-library `@datacla
   - `ASTNode` -> `Declaration` -> `Statement`
   - `ASTNode` -> `Expression`
 - **Safe defaults:** Optional list fields (`Program.declarations`, `Block.statements`, `FunctionCall.arguments`) use `dataclasses.field(default_factory=list)`.
-- **Strict decoupling:** AST nodes contain pure syntax data only—no evaluation/execution methods, no interpreter state, no dependency on `tokens.py`, `lexer.py`, `parser.py`, or future interpreter modules, and no visitor boilerplate.
+- **Strict decoupling:** AST nodes contain pure syntax data only—no evaluation/execution methods, no interpreter state, no dependency on `tokens.py`, `lexer.py`, `parser.py`, or interpreter modules, and no visitor boilerplate.
 - **Python `bool` vs `int` note:** Because `bool` subclasses `int` in Python, AST consumers checking `Literal.value` must check `isinstance(node.value, bool)` before `isinstance(node.value, (int, float))`.
 
 ### 5.2 AST Node Inventory
@@ -447,11 +447,18 @@ class Parser:
   - `_parse_primary(self) -> Expression`: handles `IDENTIFIER` lookahead for `(` (`_parse_function_call`) vs variable `Identifier`, `NUMBER_LITERAL`, `STRING_LITERAL`, `TRUE`/`FALSE` (`Literal(value=True/False)`), or parenthesized `"(" expression ")"` (updating the returned expression's `span` to span from `(` start to `)` exclusive end so composite parent expressions cover all tokens).
   - `_parse_function_call(self) -> FunctionCall`: parses `IDENTIFIER "(" arguments? ")"`.
 
-### 6.4 CLI Integration and Verification
+### 6.4 CLI Integration, Semantic Analysis, Interpreter, and Verification
 
-- **CLI Frontend (`QUTest/src/main.py`):** Tokenizes and parses QUTest source files (`parse_file`, printing tokens and the parsed AST via `format_ast` without executing programs), and runs both the built-in Lexer tests (`run_lexer_tests`) and Parser tests (`run_parser_tests`) under `--tests-only`.
-- **Parser Test Suite (`QUTest/tests/test_parser.py`):** `unittest` suite covering grammar constructs, operator precedence/associativity, `SourceSpan` accuracy, contextual placement errors, chained comparison/equality errors, syntax error positions, and AST verification for `examples/example_1.qut` and `examples/example_2.qut`.
-- **Pending Phase:** Runtime execution (`TESTCASE`, `TESTRESULT`, `DuplicateTestError`, `UnknownTestError`, scope evaluation, and `RUN` execution described in Sections 1.3–1.5) belongs to the future Interpreter phase.
+- **Package Layout:** `QUTest/src/__init__.py` defines `src` as a proper Python package. Internal modules use clean relative imports, and `src/main.py` supports both `python src/main.py` and `python -m src.main`.
+- **Domain Models (`QUTest/src/domain.py`):** Defines immutable dataclasses `TestCase(name, body)` and `TestResult(name, passed, failures)` with a `status` property returning `"PASS"` or `"FAIL"`.
+- **Semantic Analyzer (`QUTest/src/semantic.py`):** Builds `SymbolTable`, validates scopes, declarations, reassignments, types, function calls (including forward calls via iterative return-type propagation), conservative return-path consistency, test name uniqueness (`DuplicateTestError`), and prior test definitions for `RUN` (`UnknownTestError`). `DuplicateTestError` and `UnknownTestError` inherit from `SemanticError` and carry 1-based `line` and `column` coordinates.
+- **Interpreter (`QUTest/src/interpreter.py`):** A genuine tree-walking interpreter (no `eval` or `exec`) using `ChainMap` for lexical scopes and fresh per-`RUN` test isolation. It manages `TestCase` registration (`self.tests`), `EXPECT` evaluation (raising `InterpreterError` with exact source position if a dynamically typed expression yields a non-boolean value), and `TestResult` recording (`self.results`). `Interpreter.execute(program)` returns `list[tuple[str, bool]]`.
+- **CLI Frontend (`QUTest/src/main.py`):**
+  - Default / `<file>`: tokenizes and parses a file (defaulting to `examples/lexer_test.mini`), prints tokens and AST via `format_ast`, and runs the unit test suite when invoked with no arguments.
+  - `--check [file]`: runs lexing, parsing, and semantic analysis without executing (`Semantic analysis passed`, exit code `0` on success or `2` on error).
+  - `--run [file]`: executes the program with `Interpreter`, prints `PASS: <name>` or `FAIL: <name>` (listing each failed `EXPECT` with its `line` and `column`), and exits with `0` (all passed), `1` (any test failed), or `2` (input/lex/parse/semantic/runtime error).
+  - `--tests-only`: discovers and runs the full `unittest` suite in `tests/`.
+- **Test & Example Suites:** `tests/` contains `test_lexer.py`, `test_parser.py`, `test_semantic.py`, `test_interpreter.py`, `test_domain.py`, and `test_integration.py` (44 tests total). `examples/` contains `Program/student_scores.qut`, `Program/order_and_recursion.qut`, six diagnostic error files in `Errors/`, and the baseline fixtures (`example_1.qut`, `example_2.qut`, `lexer_test.mini`, `pass.mini`, `fail.mini`).
 
 ---
 

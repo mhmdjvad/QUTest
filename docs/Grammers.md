@@ -3,7 +3,7 @@
 **موضوع شماره ۸:** Software Testing DSL  
 **نام زبان:** QUTest  
 **زبان پیاده‌سازی مفسر:** Python  
-**نسخه سند:** 1.0
+**نسخه سند:** 1.1
 
 ---
 
@@ -160,7 +160,7 @@ primary ::= function_call
           | "(" expression ")"
 ```
 
-قواعد مربوط به `expression` و تقدم عملگرها مطابق تعریف گرامر مشترک استاد خواهد بود و بدون تغییر در QUTest پشتیبانی می‌شود.
+قواعد مربوط به `expression`، تقدم عملگرها و عدم شرکت‌پذیری مقایسه‌ها مطابق تعریف گرامر مشترک و جزئیات کامل در [language_contract.md](language_contract.md) پشتیبانی می‌شود. عملگرهای منطقی (`AND`، `OR`، `!`) در این نسخه وجود ندارند و عملگر `+` برای الحاق دو رشته نیز پشتیبانی می‌شود.
 
 ---
 
@@ -330,10 +330,10 @@ TEST "Addition" {
 }
 ```
 
-پیام خطای پیشنهادی:
+پیام خطای مفسر (همراه با شماره خط و ستون):
 
 ```text
-Error: Test 'Addition' is already defined.
+DuplicateTestError: Duplicate test 'Addition' at line 5, column 1
 ```
 
 ### ۷.۲. UnknownTestError
@@ -348,10 +348,10 @@ RUN "Login Test";
 
 در حالی که تستی با نام Login Test تعریف نشده باشد.
 
-پیام خطای پیشنهادی:
+پیام خطای مفسر (همراه با شماره خط و ستون):
 
 ```text
-Error: Test 'Login Test' is not defined.
+UnknownTestError: Unknown test 'Login Test' at line 1, column 1
 ```
 
 ---
@@ -383,18 +383,18 @@ RUN "Addition Test";
 RUN "Subtraction Test";
 ```
 
-خروجی مورد انتظار:
+خروجی واقعی اجرا با `python src/main.py --run`:
 
 ```text
-========== QUTest ==========
+PASS: Addition Test
+PASS: Subtraction Test
+```
 
-Test: Addition Test
-Result: PASS
+در صورت شکست یک یا چند انتظار در تست، خروجی به‌صورت زیر همراه با موقعیت دقیق خط و ستون نمایش داده می‌شود:
 
-Test: Subtraction Test
-Result: PASS
-
-==============================
+```text
+FAIL: addition fails
+  EXPECT at line 4, column 12: expected TRUE, actual FALSE
 ```
 
 ---
@@ -410,9 +410,9 @@ Result: PASS
 | تعداد دستورات اختصاصی | ۴ |
 | دستورات اختصاصی | TEST, INPUT, EXPECT, RUN |
 | انواع داده پایه | NUMBER, STRING, BOOLEAN |
-| مفاهیم اختصاصی | TESTCASE, TESTRESULT |
+| مفاهیم اختصاصی | `TestCase`, `TestResult` |
 | خطاهای اختصاصی | DuplicateTestError, UnknownTestError |
 | نوع اجرای برنامه | Interpreter |
 | محیط اجرا | Command Line |
 
-**هدف نهایی:** پیاده‌سازی یک مفسر ساده که بتواند برنامه‌های نوشته‌شده با QUTest را دریافت، تحلیل و اجرا کند و نتیجه تست‌ها را نمایش دهد.
+**هدف نهایی:** پیاده‌سازی یک مفسر واقعی (بدون `eval`/`exec`) که برنامه‌های نوشته‌شده با QUTest را دریافت، تحلیل و اجرا کند و نتیجهٔ تست‌ها را نمایش دهد. جزئیات دقیق فنی (EBNF کامل، جدول Tokenها، ساختار AST، Parser، Semantic Analyzer و Interpreter) در [language_contract.md](language_contract.md) آمده است.
