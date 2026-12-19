@@ -1,0 +1,88 @@
+FUNCTION logHeader() {
+    PRINT("=== Order And Recursion Report ===");
+}
+
+FUNCTION factorial(n: NUMBER) {
+    IF (n <= 1) {
+        RETURN 1;
+    }
+    RETURN n * factorial(n - 1);
+}
+
+FUNCTION computeSubtotal(price: NUMBER, quantity: NUMBER) {
+    RETURN price * quantity;
+}
+
+FUNCTION calculateDiscountedTotal(subtotal, discount: NUMBER, taxRate: NUMBER) {
+    LET net: NUMBER = subtotal - discount;
+    LET tax: NUMBER = net * taxRate / 100;
+    RETURN net + tax;
+}
+
+FUNCTION repeatAdd(initial: NUMBER, times: NUMBER, delta: NUMBER) {
+    LET acc: NUMBER = initial;
+    REPEAT (times) {
+        LET next: NUMBER = acc + delta;
+        SET acc = next;
+    }
+    RETURN acc;
+}
+
+FUNCTION isEvenViaLoop(n: NUMBER) {
+    LET rem: NUMBER = n;
+    WHILE (rem >= 2) {
+        SET rem = rem - 2;
+    }
+    RETURN rem == 0;
+}
+
+LET basePrice: NUMBER = 25;
+LET currency: STRING = "USD";
+LET taxEnabled: BOOLEAN = TRUE;
+
+logHeader();
+PRINT("Currency: " + currency);
+PRINT(taxEnabled);
+PRINT(factorial(5));
+
+TEST "Pricing And Arithmetic Precedence" {
+    INPUT qty = 4;
+    INPUT discount = 20;
+    LET subtotal: NUMBER = computeSubtotal(basePrice, qty);
+    LET total: NUMBER = calculateDiscountedTotal(subtotal, discount, 10);
+    LET average: NUMBER = subtotal / qty;
+
+    EXPECT subtotal == 100;
+    EXPECT total == 88;
+    EXPECT average == 25;
+    EXPECT 1 + 2 * 3 - 4 / 2 == 5;
+    EXPECT (1 + 2) * (5 - 2) == 9;
+    EXPECT currency == "USD";
+    EXPECT currency != "EUR";
+}
+
+TEST "Recursion And Control Flow" {
+    INPUT limit = 5;
+    LET factResult: NUMBER = factorial(limit);
+    LET stepped: NUMBER = repeatAdd(10, 4, -2);
+    LET evenFlag: BOOLEAN = isEvenViaLoop(8);
+    LET oddFlag: BOOLEAN = isEvenViaLoop(7);
+
+    EXPECT factResult == 120;
+    EXPECT factorial(0) == 1;
+    EXPECT stepped == 2;
+    EXPECT evenFlag == TRUE;
+    EXPECT oddFlag == FALSE;
+    EXPECT -factResult < 0;
+    EXPECT +factResult > 100;
+}
+
+TEST "Empty Expectations Pass" {
+    LET temp: STRING = "ok";
+    PRINT("Note:\t" + temp);
+}
+
+RUN "Pricing And Arithmetic Precedence";
+RUN "Recursion And Control Flow";
+RUN "Recursion And Control Flow";
+RUN "Empty Expectations Pass";
