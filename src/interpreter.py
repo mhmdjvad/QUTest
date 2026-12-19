@@ -31,13 +31,35 @@ class _Return(Exception):
 
 class Interpreter:
     def execute(self, program: ast.Program) -> list[tuple[str, bool]]:
+        if __package__:
+            from .integration import DomainAdapter
+        else:
+            from integration import DomainAdapter
+        adapter = DomainAdapter(self)
+        self.execute_program(program, adapter)
+        return [(result.name, result.passed) for result in adapter.domain.results]
+
+    def execute_program(self, program, adapter):
+        self.adapter = adapter
         self.symbols = SemanticAnalyzer().analyze(program)
         self.globals = ChainMap()
-        self.results = []
         for node in program.declarations:
-            if not isinstance(node, (ast.FunctionDecl, ast.TestDecl)):
+            if isinstance(node, ast.TestDecl):
+                adapter.dispatch(node, self.globals)
+            elif not isinstance(node, ast.FunctionDecl):
                 self._statement(node, self.globals)
-        return self.results
+
+    def execute_body(self, body, scope):
+        self._block(body, scope)
+
+    def evaluate(self, expression, scope):
+        return self._expr(expression, scope)
+
+    def new_scope(self, parent):
+        return parent.new_child()
+
+    def bind_input(self, scope, name, value):
+        scope[name] = value
 
     def _block(self, block, env):
         for stmt in block.statements:
@@ -49,6 +71,8 @@ class Interpreter:
         return value
 
     def _statement(self, node, env):
+        if isinstance(node, (ast.InputDecl, ast.ExpectStmt, ast.RunStmt)) and hasattr(self, "adapter"):
+            return self.adapter.dispatch(node, env)
         if isinstance(node, (ast.VariableDecl, ast.InputDecl)):
             value = self._expr(node.value, env)
             if isinstance(node, ast.VariableDecl):
@@ -83,13 +107,6 @@ class Interpreter:
                 raise InterpreterError(node.count, "REPEAT requires a non-negative integer")
             for _ in range(int(count)):
                 self._block(node.body, env.new_child())
-        elif isinstance(node, ast.RunStmt):
-            self.passed = True
-            self._block(self.symbols.tests[node.test_name].body, self.globals.new_child())
-            self.results.append((node.test_name, self.passed))
-        elif isinstance(node, ast.ExpectStmt):
-            if not self._condition(node.condition, env):
-                self.passed = False
         else:
             raise TypeError(type(node))
 
@@ -134,3 +151,7 @@ class Interpreter:
             except OverflowError:
                 raise InterpreterError(node, "Numeric overflow") from None
         raise TypeError(type(node))
+
+
+def create_runtime():
+    return Interpreter()

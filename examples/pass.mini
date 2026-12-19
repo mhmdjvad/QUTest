@@ -1,0 +1,6 @@
+TEST "addition passes" {
+    INPUT a = 10;
+    INPUT b = 20;
+    EXPECT a + b == 30;
+}
+RUN "addition passes";

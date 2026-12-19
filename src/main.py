@@ -1,4 +1,5 @@
 import argparse
+import importlib
 from dataclasses import fields, is_dataclass
 import sys
 import unittest
@@ -283,6 +284,8 @@ def run_unit_tests() -> bool:
     print("\n=== Running QUTest Unit Tests ===")
     project_root = Path(__file__).resolve().parent.parent
     tests_dir = project_root / "tests"
+    if str(project_root) not in sys.path:
+        sys.path.insert(0, str(project_root))
     if not tests_dir.exists():
         print(f"[FAIL] Unit test directory not found: {tests_dir}")
         return False
@@ -318,10 +321,42 @@ def main() -> int:
         action="store_true",
         help="Run only the built-in Lexer and unit tests",
     )
+    parser.add_argument("--runtime", help="Python module exposing create_runtime()")
     args = parser.parse_args()
 
-    if args.check or args.run:
-        return process_file(Path(args.file) if args.file else DEFAULT_SAMPLE_PATH, args.check)
+    if args.runtime and not args.run:
+        parser.error("--runtime requires --run")
+
+    if args.check:
+        return process_file(Path(args.file) if args.file else DEFAULT_SAMPLE_PATH, check_only=True)
+
+    if args.run:
+        target = Path(args.file) if args.file else DEFAULT_SAMPLE_PATH
+        try:
+            try:
+                from integration import DomainAdapter
+            except ImportError:
+                from .integration import DomainAdapter
+            program = Parser(Lexer(target.read_text(encoding="utf-8")).tokenize()).parse()
+            runtime = importlib.import_module(
+                args.runtime or ("src.interpreter" if __package__ else "interpreter")
+            ).create_runtime()
+            adapter = DomainAdapter(runtime)
+            runtime.execute_program(program, adapter)
+            for result in adapter.domain.results:
+                print(f"{result.status}: {result.name}")
+                for expression in result.failures:
+                    span = getattr(expression, "span", None)
+                    location = (
+                        f" at line {span.start.line}, column {span.start.column}"
+                        if span
+                        else ""
+                    )
+                    print(f"  EXPECT{location}: expected TRUE, actual FALSE")
+            return 1 if any(not result.passed for result in adapter.domain.results) else 0
+        except Exception as err:
+            print(f"Execution error: {err}", file=sys.stderr)
+            return 2
 
     if args.tests_only:
         lexer_ok = run_lexer_tests()
