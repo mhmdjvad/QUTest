@@ -2,7 +2,7 @@
 
 **QUTest** یک زبان دامنه‌محور (DSL) کوچک برای تعریف، سازمان‌دهی و اجرای تست‌های نرم‌افزاری است. این پروژه برای درس «طراحی زبان‌های برنامه‌نویسی» (موضوع شماره ۸: Software Testing DSL) با **Python 3** پیاده‌سازی شده است.
 
-> **وضعیت فعلی پروژه (شاخهٔ `final-integration`):** تمام مراحل اصلی زبان شامل **Lexer**، **AST**، **Parser**، **Semantic Analyzer**، **Interpreter** (به‌صورت واقعی و بدون `eval`/`exec`) و **Test Runner** (`TestCase` / `TestResult` / گزارش خط و ستون `EXPECT` شکست‌خورده) پیاده‌سازی و یکپارچه شده‌اند. برنامه به‌صورت کامل از طریق CLI قابل تحلیل و اجراست.
+> **وضعیت فعلی پروژه (شاخهٔ `cleanup/simplify`):** تمام مراحل اصلی زبان شامل **Lexer**، **AST**، **Parser**، **Semantic Analyzer**، **Interpreter** واقعی (بدون `eval`/`exec`) و مدل‌های **TestCase / TestResult** با ساده‌ترین ساختار ممکن پیاده‌سازی و پاک‌سازی شده‌اند.
 
 ---
 
@@ -26,21 +26,19 @@
 
 | دستور | کاربرد |
 |---|---|
-| `TEST "name" { ... }` | تعریف یک سناریوی تست (`TESTCASE`) در سطح بالای برنامه |
+| `TEST "name" { ... }` | تعریف یک سناریوی تست (`TestCase`) در سطح بالای برنامه |
 | `INPUT name = expression;` | تعریف ورودی محلی داخل بلوک `TEST` |
-| `EXPECT expression;` | بررسی شرط بولی داخل بلوک `TEST` و ثبت نتیجه در `TESTRESULT` |
+| `EXPECT expression;` | بررسی شرط بولی داخل بلوک `TEST` و ثبت نتیجه در `TestResult` |
 | `RUN "name";` | اجرای تست تعریف‌شده با محیط محلی مستقل در سطح بالای برنامه |
 
 ### مدل‌ها و خطاهای اختصاصی حوزه
 
-- **مدل‌های داخلی (`src/domain.py`):**
+- **مدل‌های دامنه (`src/domain.py`):**
   - `TestCase(name, body)` — نمایندهٔ یک تست ثبت‌شده
-  - `TestResult(name, passed, failures)` — نمایندهٔ نتیجهٔ اجرای تست (`PASS` / `FAIL`) به‌همراه لیست عبارت‌های `EXPECT` شکست‌خورده
-- **خطاهای اختصاصی:**
+  - `TestResult(name, passed, failures)` — نمایندهٔ نتیجهٔ اجرای تست (`PASS` / `FAIL`) به‌همراه عبارت‌های `EXPECT` شکست‌خورده
+- **خطاهای اختصاصی (`src/semantic.py` — تعریف واحد):**
   - `DuplicateTestError` — تعریف تکراری تستی با نام یکسان
   - `UnknownTestError` — ارجاع به تست تعریف‌نشده در دستور `RUN`
-
-> **نکته فنی:** در وضعیت فعلی ادغام، این دو کلاس خطا هم در `src/semantic.py` (به‌عنوان زیرکلاس `SemanticError` با `line`/`column`) و هم در `src/domain.py` (به‌عنوان زیرکلاس `Exception`) تعریف شده‌اند. در اجرای عادی برنامه از طریق `Interpreter`، تحلیل معنایی پیش از اجرا خطا را پرتاب می‌کند.
 
 ---
 
@@ -65,20 +63,17 @@ QUTest Source File
  Semantic Analyzer (src/semantic.py)
         |
         v
-   Interpreter (src/interpreter.py) <---> DomainAdapter (src/integration.py)
-                                                 |
-                                                 v
-                                            TestDomain (src/domain.py)
+   Interpreter (src/interpreter.py)  --->  TestCase / TestResult (src/domain.py)
 ```
 
 اجزای پروژه:
 
-- **Lexer (`src/tokens.py`, `src/lexer.py`):** تبدیل متن برنامه به توکن با موقعیت دقیق (`line`, `column`, `end_line`, `end_column`) و گزارش `LexerError`
-- **AST (`src/ast_nodes.py`):** تعریف گره‌های درخت نحوی انتزاعی همراه با `SourceSpan`
-- **Parser (`src/parser.py`):** تحلیل نحوی با روش Recursive Descent، ساخت AST، کنترل جایگاه `TEST`/`INPUT`/`EXPECT`/`RUN` و گزارش `ParserError`
-- **Semantic Analyzer (`src/semantic.py`):** جدول نمادها، بررسی نام‌ها، Scope، نوع‌ها، فراخوانی‌ها، مسیرهای `RETURN`، نام‌های تکراری/ناموجود تست و گزارش `SemanticError`
-- **Interpreter (`src/interpreter.py`):** مفسر واقعی tree-walking (بدون `eval`/`exec`) با محیط محلی مستقل (`ChainMap`)، پشتیبانی از بازگشت و مدیریت خطاهای زمان اجرا (`InterpreterError`)
-- **Test Domain & Adapter (`src/domain.py`, `src/integration.py`):** نگهداری `TestCase` و `TestResult`، اجرای تمام `EXPECT`ها، ایزوله‌سازی محیط هر `RUN` و ثبت موقعیت عبارت‌های ناموفق
+- **Lexer (`src/tokens.py`, `src/lexer.py`):** تبدیل متن برنامه به توکن با موقعیت دقیق و گزارش `LexerError`
+- **AST (`src/ast_nodes.py`):** گره‌های درخت نحوی انتزاعی همراه با `SourceSpan`
+- **Parser (`src/parser.py`):** تحلیل نحوی به روش Recursive Descent، کنترل جایگاه دستورهای اختصاصی و گزارش `ParserError`
+- **Semantic Analyzer (`src/semantic.py`):** جدول نمادها، بررسی نام‌ها، Scope، نوع‌ها، فراخوانی‌ها، مسیرهای `RETURN` و خطاهای `DuplicateTestError` / `UnknownTestError`
+- **Interpreter (`src/interpreter.py`):** مفسر واقعی tree-walking (بدون `eval`/`exec`) با `ChainMap` برای محیط محلی مستقل، مدیریت `TestCase` / `TestResult` به‌صورت مستقیم و گزارش `InterpreterError` (شامل خط و ستون دقیق برای `EXPECT` غیربولی پویا)
+- **Domain Models (`src/domain.py`):** کلاس‌های سادهٔ `TestCase` و `TestResult`
 - **CLI (`src/main.py`):** رابط خط فرمان برای نمایش توکن/AST، بررسی معنایی (`--check`)، اجرای برنامه (`--run`) و اجرای تست‌های پروژه (`--tests-only`)
 
 ---
@@ -88,22 +83,22 @@ QUTest Source File
 ```text
 QUTest/
 ├── src/
+│   ├── __init__.py         # تعریف پکیج src برای import تمیز و یکپارچه
 │   ├── tokens.py           # تعریف TokenType، کلمات کلیدی و کلاس Token
 │   ├── lexer.py            # تحلیل‌گر واژگانی (Lexer)
 │   ├── ast_nodes.py        # تعریف گره‌های AST و SourceSpan
 │   ├── parser.py           # تحلیل‌گر نحوی (Recursive Descent Parser)
-│   ├── semantic.py         # تحلیل‌گر معنایی و بررسی نوع‌ها
-│   ├── interpreter.py      # مفسر tree-walking زبان
-│   ├── domain.py           # TestCase، TestResult و TestDomain
-│   ├── integration.py      # DomainAdapter (پل بین AST و TestDomain)
-│   └── main.py             # CLI و اجرای تست‌های داخلی Lexer و unittest
+│   ├── domain.py           # مدل‌های TestCase و TestResult
+│   ├── semantic.py         # تحلیل‌گر معنایی، بررسی نوع‌ها و خطاهای اختصاصی تست
+│   ├── interpreter.py      # مفسر tree-walking زبان و اجرای تست‌ها
+│   └── main.py             # رابط خط فرمان (CLI)
 ├── tests/
+│   ├── test_lexer.py       # تست‌های Lexer (تست معتبر و خطاها با موقعیت دقیق)
 │   ├── test_parser.py      # تست‌های Parser (۲۳ تست)
 │   ├── test_semantic.py    # تست‌های Semantic Analyzer (۵ تست)
 │   ├── test_interpreter.py # تست‌های Interpreter (۸ تست)
-│   ├── test_domain.py      # تست‌های TestDomain (۳ تست)
-│   ├── test_integration.py # تست‌های یکپارچه‌سازی CLI (۲ تست)
-│   └── contract_runtime.py # Runtime آزمایشی حداقلی برای تست قرارداد integration
+│   ├── test_domain.py      # تست‌های TestCase، TestResult، خطاها و ایزوله‌سازی (۴ تست)
+│   └── test_integration.py # تست‌های یکپارچه‌سازی CLI (۲ تست)
 ├── examples/
 │   ├── lexer_test.mini     # برنامهٔ دودآزمای کامل شامل چاپ، شرط، حلقه و تست
 │   ├── example_1.qut       # نمونهٔ ۱: محاسبه قیمت کل با تابع و تست
@@ -112,8 +107,7 @@ QUTest/
 │   └── fail.mini           # نمونهٔ تست ناموفق (نمایش خط/ستون EXPECT)
 ├── docs/
 │   ├── Grammers.md             # سند اولیهٔ طراحی گرامر (فارسی)
-│   ├── language_contract.md    # قرارداد کامل زبان، EBNF، Tokenها، AST و Parser
-│   └── domain-integration.md   # قرارداد اولیهٔ اتصال دامنه به Runtime
+│   └── language_contract.md    # قرارداد کامل زبان، EBNF، Tokenها، AST و Parser
 └── README.md
 ```
 
@@ -128,15 +122,13 @@ QUTest/
 
 ## راه‌اندازی و اجرا
 
-تمام دستورها را از پوشهٔ اصلی `QUTest` اجرا کنید.
+تمام دستورها را از پوشهٔ اصلی `QUTest` اجرا کنید (هر دو شکل `python src/main.py` و `python -m src.main` پشتیبانی می‌شوند).
 
 ### ۱. اجرای پیش‌فرض (تحلیل نمونهٔ پیش‌فرض + اجرای تمام تست‌ها)
 
 ```bash
 python src/main.py
 ```
-
-فایل `examples/lexer_test.mini` را توکن‌سازی و Parse می‌کند، توکن‌ها و AST را چاپ می‌کند و سپس تست‌های Lexer و Unit Testها را اجرا می‌کند.
 
 ### ۲. نمایش توکن‌ها و AST یک فایل دلخواه
 
@@ -151,7 +143,7 @@ python src/main.py examples/example_2.qut
 python src/main.py --check examples/example_2.qut
 ```
 
-در صورت نبود خطا، پیام `Semantic analysis passed` با کد خروج `0` نمایش داده می‌شود.
+در صورت نبود خطا، پیام `Semantic analysis passed` با کد خروج `0` نمایش داده می‌شود و در صورت خطا کد خروج `2` است.
 
 ### ۴. اجرای واقعی برنامه (`--run`)
 
@@ -162,12 +154,12 @@ python src/main.py --run examples/pass.mini
 python src/main.py --run examples/fail.mini
 ```
 
-اگر مسیری داده نشود، فایل پیش‌فرض `examples/lexer_test.mini` اجرا می‌شود. برای تست یک Runtime دلخواه سازگار با `create_runtime()` نیز می‌توان از `--runtime MODULE` همراه با `--run` استفاده کرد.
+اگر مسیری داده نشود، فایل پیش‌فرض `examples/lexer_test.mini` اجرا می‌شود.
 
 **کدهای خروج در حالت `--run`:**
 - `0`: تمام تست‌های اجراشده `PASS` شدند
 - `1`: حداقل یک تست `FAIL` شد
-- `2`: خطای اجرا/ورودی/تحلیل (واژگانی، نحوی، معنایی یا زمان اجرا)
+- `2`: خطای ورودی یا تحلیل/اجرا (واژگانی، نحوی، معنایی یا زمان اجرا)
 
 ### ۵. اجرای تست‌های پروژه
 
@@ -175,7 +167,7 @@ python src/main.py --run examples/fail.mini
 python src/main.py --tests-only
 ```
 
-یا اجرای مستقیم unittestها:
+یا مستقیم با `unittest`:
 
 ```bash
 python -m unittest discover -s tests -v
@@ -214,18 +206,6 @@ FAIL: addition fails
 
 ---
 
-## وضعیت تست‌ها
-
-- **Lexer (`run_lexer_tests` در `src/main.py`):** **۱۷/۱۷ PASS**
-- **Parser (`tests/test_parser.py`):** **۲۳/۲۳ PASS**
-- **Semantic Analyzer (`tests/test_semantic.py`):** **۵/۵ PASS**
-- **Interpreter (`tests/test_interpreter.py`):** **۸/۸ PASS**
-- **TestDomain (`tests/test_domain.py`):** **۳/۳ PASS**
-- **CLI Integration (`tests/test_integration.py`):** **۱/۲ PASS**
-  - تست `test_runtime_is_required_and_errors_are_distinct` (خط ۲۷) به‌دلیل قدیمی‌بودن assertion مربوط به عدم وجود مفسر پیش‌فرض در نسخهٔ قبلی FAIL می‌شود و نیاز به به‌روزرسانی دارد.
-
----
-
 ## تصمیم‌های طراحی زبان
 
 - کلمات کلیدی به حروف بزرگ و کوچک حساس هستند (`FUNCTION` کلمه کلیدی است، `function` شناسه است).
@@ -240,28 +220,21 @@ FAIL: addition fails
 
 ---
 
-## تقسیم کار اعضای گروه (بر اساس تاریخچهٔ Git)
+## تقسیم کار اعضای گروه
 
 | عضو گروه | بخش‌های پیاده‌سازی‌شده |
 |---|---|
 | **محمدجواد (`mhmdjvad`)** | طراحی اولیهٔ گرامر، قرارداد زبان ([language_contract.md](docs/language_contract.md))، `tokens.py`، `lexer.py`، `ast_nodes.py`، `parser.py`، `tests/test_parser.py`، برنامه‌های نمونه (`example_1.qut`، `example_2.qut`، `lexer_test.mini`) و مستندات |
-| **علی (`ali`)** | پیاده‌سازی تحلیل‌گر معنایی (`semantic.py`)، مفسر tree-walking (`interpreter.py`)، تست‌های واحد (`test_semantic.py`، `test_interpreter.py`) و افزودن حالت `--check` و `--run` |
-| **پوریا (`porya`)** | پیاده‌سازی مدل‌ها و منطق دامنهٔ تست (`domain.py`: `TestCase`، `TestResult`، `TestDomain`)، `integration.py` (`DomainAdapter`)، گزارش خط/ستون شکست `EXPECT` در CLI، تست‌های `test_domain.py` و `test_integration.py` و نمونه‌های `pass.mini` و `fail.mini` |
+| **علی (`ali`)** | تحلیل‌گر معنایی (`semantic.py`)، مفسر tree-walking (`interpreter.py`)، تست‌های `test_semantic.py` و `test_interpreter.py` و گزینه‌های `--check` و `--run` |
+| **پوریا (`porya`)** | مدل‌های دامنهٔ تست (`TestCase`، `TestResult` در `domain.py`)، گزارش خط/ستون شکست `EXPECT` در CLI، تست‌های `test_domain.py` و `test_integration.py` و نمونه‌های `pass.mini` و `fail.mini` |
 
 ---
 
 ## کارهای باقی‌مانده تا تحویل نهایی
 
-1. **افزودن ۴ فایل نمونهٔ مجزا برای ارزیابی خطاها (بخش ۶ صورت پروژه):**
-   - ۱ فایل نمونه برای خطای واژگانی (Lexical)
-   - ۱ فایل نمونه برای خطای نحوی (Syntax)
-   - ۱ فایل نمونه برای خطای معنایی (Semantic)
-   - ۱ فایل نمونه برای خطای زمان اجرا (Runtime)
-2. **اصلاح موارد جزئی یکپارچه‌سازی و مستندات:**
-   - به‌روزرسانی تست قدیمی `test_runtime_is_required_and_errors_are_distinct` در `tests/test_integration.py`
-   - به‌روزرسانی `docs/domain-integration.md` (حذف عبارت قدیمی `no interpreter is bundled`) و بخش وضعیت در `docs/language_contract.md`
-   - یکپارچه‌سازی `DuplicateTestError` و `UnknownTestError` در یک ماژول مشترک (و تبدیل `TypeError` داخل `TestDomain.expect` به `InterpreterError` با شماره خط/ستون)
-3. **تکمیل اعلام ابزارهای هوش مصنوعی (بخش ۷ صورت پروژه):** درج دقیق ابزارهای استفاده‌شده و بخش‌هایی که در آن‌ها کمک گرفته شده است.
+1. **افزودن ۴ فایل نمونهٔ مجزا برای ارزیابی خطاها (بخش ۶ صورت پروژه):** خطای واژگانی، نحوی، معنایی و زمان اجرا.
+2. **تکمیل بخش اعلام ابزارهای هوش مصنوعی (بخش ۷ صورت پروژه):** ثبت دقیق ابزارها و بخش‌های کمکی توسط اعضای گروه.
+3. **به‌روزرسانی یادداشت‌های وضعیت قدیمی** در [docs/language_contract.md](docs/language_contract.md) و هماهنگ‌سازی فرمت خروجی در [docs/Grammers.md](docs/Grammers.md) در صورت نیاز.
 
 ---
 
@@ -269,7 +242,6 @@ FAIL: addition fails
 
 - [docs/Grammers.md](docs/Grammers.md): سند اولیهٔ گرامر و طراحی زبان (فارسی)
 - [docs/language_contract.md](docs/language_contract.md): قرارداد فنی زبان، EBNF، Tokenها، AST و مشخصات Parser
-- [docs/domain-integration.md](docs/domain-integration.md): قرارداد اتصال دامنهٔ تست به Runtime (نیازمند به‌روزرسانی)
 
 ---
 

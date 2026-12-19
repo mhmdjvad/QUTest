@@ -3,23 +3,34 @@
 from collections import ChainMap
 import operator
 
-if __package__:
-    from . import ast_nodes as ast
-    from .semantic import SemanticAnalyzer, binary_type, require, value_type
-else:
-    import ast_nodes as ast
-    from semantic import SemanticAnalyzer, binary_type, require, value_type
+from . import ast_nodes as ast
+from .domain import TestCase, TestResult
+from .semantic import (
+    DuplicateTestError,
+    SemanticAnalyzer,
+    UnknownTestError,
+    binary_type,
+    require,
+    value_type,
+)
 
 
 OPERATORS = {
-    "+": operator.add, "-": operator.sub, "*": operator.mul, "/": operator.truediv,
-    "<": operator.lt, ">": operator.gt, "<=": operator.le, ">=": operator.ge,
-    "==": operator.eq, "!=": operator.ne,
+    "+": operator.add,
+    "-": operator.sub,
+    "*": operator.mul,
+    "/": operator.truediv,
+    "<": operator.lt,
+    ">": operator.gt,
+    "<=": operator.le,
+    ">=": operator.ge,
+    "==": operator.eq,
+    "!=": operator.ne,
 }
 
 
 class InterpreterError(Exception):
-    def __init__(self, node, message):
+    def __init__(self, node: ast.ASTNode, message: str):
         self.line = node.span.start.line
         self.column = node.span.start.column
         super().__init__(f"{message} at line {self.line}, column {self.column}")
@@ -31,48 +42,52 @@ class _Return(Exception):
 
 class Interpreter:
     def execute(self, program: ast.Program) -> list[tuple[str, bool]]:
-        if __package__:
-            from .integration import DomainAdapter
-        else:
-            from integration import DomainAdapter
-        adapter = DomainAdapter(self)
-        self.execute_program(program, adapter)
-        return [(result.name, result.passed) for result in adapter.domain.results]
-
-    def execute_program(self, program, adapter):
-        self.adapter = adapter
+        """Analyze and run a program; store TestResult items in self.results."""
         self.symbols = SemanticAnalyzer().analyze(program)
         self.globals = ChainMap()
+        self.tests: dict[str, TestCase] = {}
+        self.results: list[TestResult] = []
+        self._active_failures: list[ast.Expression] | None = None
+
         for node in program.declarations:
+            if isinstance(node, ast.FunctionDecl):
+                continue
             if isinstance(node, ast.TestDecl):
-                adapter.dispatch(node, self.globals)
-            elif not isinstance(node, ast.FunctionDecl):
+                if node.name in self.tests:
+                    raise DuplicateTestError(node, f"Duplicate test '{node.name}'")
+                self.tests[node.name] = TestCase(node.name, node.body)
+            else:
                 self._statement(node, self.globals)
 
-    def execute_body(self, body, scope):
-        self._block(body, scope)
+        return [(result.name, result.passed) for result in self.results]
 
-    def evaluate(self, expression, scope):
-        return self._expr(expression, scope)
-
-    def new_scope(self, parent):
-        return parent.new_child()
-
-    def bind_input(self, scope, name, value):
-        scope[name] = value
-
-    def _block(self, block, env):
+    def _block(self, block: ast.Block, env: ChainMap) -> None:
         for stmt in block.statements:
             self._statement(stmt, env)
 
-    def _condition(self, node, env):
+    def _condition(self, node: ast.Expression, env: ChainMap) -> bool:
         value = self._expr(node, env)
         require(node, "BOOLEAN", value_type(value), InterpreterError)
         return value
 
-    def _statement(self, node, env):
-        if isinstance(node, (ast.InputDecl, ast.ExpectStmt, ast.RunStmt)) and hasattr(self, "adapter"):
-            return self.adapter.dispatch(node, env)
+    def _run_test(self, node: ast.RunStmt) -> TestResult:
+        test_case = self.tests.get(node.test_name)
+        if test_case is None:
+            raise UnknownTestError(node, f"Unknown test '{node.test_name}'")
+
+        failures: list[ast.Expression] = []
+        previous_failures = self._active_failures
+        self._active_failures = failures
+        try:
+            self._block(test_case.body, self.globals.new_child())
+        finally:
+            self._active_failures = previous_failures
+
+        result = TestResult(name=test_case.name, passed=not failures, failures=tuple(failures))
+        self.results.append(result)
+        return result
+
+    def _statement(self, node: ast.Statement, env: ChainMap) -> None:
         if isinstance(node, (ast.VariableDecl, ast.InputDecl)):
             value = self._expr(node.value, env)
             if isinstance(node, ast.VariableDecl):
@@ -107,10 +122,17 @@ class Interpreter:
                 raise InterpreterError(node.count, "REPEAT requires a non-negative integer")
             for _ in range(int(count)):
                 self._block(node.body, env.new_child())
+        elif isinstance(node, ast.RunStmt):
+            self._run_test(node)
+        elif isinstance(node, ast.ExpectStmt):
+            if self._active_failures is None:
+                raise InterpreterError(node, "EXPECT is only valid inside TEST")
+            if not self._condition(node.condition, env):
+                self._active_failures.append(node.condition)
         else:
             raise TypeError(type(node))
 
-    def _call(self, node, env):
+    def _call(self, node: ast.FunctionCall, env: ChainMap):
         function = self.symbols.functions[node.callee]
         local = self.globals.new_child()
         for param, arg in zip(function.parameters, node.arguments):
@@ -127,7 +149,7 @@ class Interpreter:
         except RecursionError:
             raise InterpreterError(node, "Maximum call depth exceeded") from None
 
-    def _expr(self, node, env):
+    def _expr(self, node: ast.Expression, env: ChainMap):
         if isinstance(node, ast.Literal):
             return node.value
         if isinstance(node, ast.Identifier):
@@ -151,7 +173,3 @@ class Interpreter:
             except OverflowError:
                 raise InterpreterError(node, "Numeric overflow") from None
         raise TypeError(type(node))
-
-
-def create_runtime():
-    return Interpreter()

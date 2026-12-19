@@ -3,16 +3,10 @@ from io import StringIO
 from pathlib import Path
 import unittest
 
-try:
-    from interpreter import Interpreter, InterpreterError
-    from lexer import Lexer
-    from parser import Parser
-    from semantic import SemanticError
-except ImportError:
-    from src.interpreter import Interpreter, InterpreterError
-    from src.lexer import Lexer
-    from src.parser import Parser
-    from src.semantic import SemanticError
+from src.interpreter import Interpreter, InterpreterError
+from src.lexer import Lexer
+from src.parser import Parser
+from src.semantic import SemanticError
 
 
 class InterpreterTests(unittest.TestCase):

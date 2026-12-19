@@ -6,62 +6,33 @@ PROJECT_ROOT = Path(__file__).resolve().parent.parent
 if str(PROJECT_ROOT) not in sys.path:
     sys.path.insert(0, str(PROJECT_ROOT))
 
-try:
-    from ast_nodes import (  # noqa: E402
-        Assignment,
-        BinaryExpr,
-        Block,
-        ExpectStmt,
-        ExpressionStmt,
-        FunctionCall,
-        FunctionDecl,
-        Identifier,
-        IfStmt,
-        InputDecl,
-        Literal,
-        Parameter,
-        PrintStmt,
-        Program,
-        RepeatStmt,
-        ReturnStmt,
-        RunStmt,
-        SourcePosition,
-        SourceSpan,
-        TestDecl,
-        UnaryExpr,
-        VariableDecl,
-        WhileStmt,
-    )
-    from lexer import Lexer  # noqa: E402
-    from parser import Parser, ParserError  # noqa: E402
-except ImportError:
-    from src.ast_nodes import (  # noqa: E402
-        Assignment,
-        BinaryExpr,
-        Block,
-        ExpectStmt,
-        ExpressionStmt,
-        FunctionCall,
-        FunctionDecl,
-        Identifier,
-        IfStmt,
-        InputDecl,
-        Literal,
-        Parameter,
-        PrintStmt,
-        Program,
-        RepeatStmt,
-        ReturnStmt,
-        RunStmt,
-        SourcePosition,
-        SourceSpan,
-        TestDecl,
-        UnaryExpr,
-        VariableDecl,
-        WhileStmt,
-    )
-    from src.lexer import Lexer  # noqa: E402
-    from src.parser import Parser, ParserError  # noqa: E402
+from src.ast_nodes import (  # noqa: E402
+    Assignment,
+    BinaryExpr,
+    Block,
+    ExpectStmt,
+    ExpressionStmt,
+    FunctionCall,
+    FunctionDecl,
+    Identifier,
+    IfStmt,
+    InputDecl,
+    Literal,
+    Parameter,
+    PrintStmt,
+    Program,
+    RepeatStmt,
+    ReturnStmt,
+    RunStmt,
+    SourcePosition,
+    SourceSpan,
+    TestDecl,
+    UnaryExpr,
+    VariableDecl,
+    WhileStmt,
+)
+from src.lexer import Lexer  # noqa: E402
+from src.parser import Parser, ParserError  # noqa: E402
 
 
 EXAMPLES_DIR = PROJECT_ROOT / "examples"

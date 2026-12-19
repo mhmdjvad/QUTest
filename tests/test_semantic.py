@@ -1,13 +1,8 @@
 import unittest
 
-try:
-    from lexer import Lexer
-    from parser import Parser
-    from semantic import DuplicateTestError, SemanticAnalyzer, SemanticError, UnknownTestError
-except ImportError:
-    from src.lexer import Lexer
-    from src.parser import Parser
-    from src.semantic import DuplicateTestError, SemanticAnalyzer, SemanticError, UnknownTestError
+from src.lexer import Lexer
+from src.parser import Parser
+from src.semantic import DuplicateTestError, SemanticAnalyzer, SemanticError, UnknownTestError
 
 
 def analyze(source):
