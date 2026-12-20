@@ -1,7 +1,4 @@
-try:
-    from tokens import KEYWORDS, SINGLE_CHAR_TOKENS, Token, TokenType
-except ImportError:
-    from .tokens import KEYWORDS, SINGLE_CHAR_TOKENS, Token, TokenType
+from .tokens import KEYWORDS, SINGLE_CHAR_TOKENS, Token, TokenType
 
 
 TWO_CHAR_OPERATORS: dict[str, tuple[TokenType, TokenType | None]] = {
@@ -125,37 +122,30 @@ class Lexer:
             self._advance()
             raise LexerError("Unexpected character '.'", start_line, start_col)
 
+        while _is_digit(self._current_char()):
+            chars.append(self._advance() or "")
+
         has_dot = False
-        while self._current_char() is not None:
-            curr = self._current_char()
-            if _is_digit(curr):
-                chars.append(self._advance() or "")
-            elif curr == ".":
-                if has_dot:
-                    bad_lexeme = self._consume_invalid_number_tail(chars)
-                    raise LexerError(
-                        f"Invalid number literal '{bad_lexeme}'",
-                        start_line,
-                        start_col,
-                    )
-                has_dot = True
-                chars.append(self._advance() or "")
-                if not _is_digit(self._current_char()):
-                    bad_lexeme = self._consume_invalid_number_tail(chars)
-                    raise LexerError(
-                        f"Invalid number literal '{bad_lexeme}'",
-                        start_line,
-                        start_col,
-                    )
-            elif _is_identifier_start(curr):
+        if self._current_char() == ".":
+            has_dot = True
+            chars.append(self._advance() or "")
+            if not _is_digit(self._current_char()):
                 bad_lexeme = self._consume_invalid_number_tail(chars)
                 raise LexerError(
                     f"Invalid number literal '{bad_lexeme}'",
                     start_line,
                     start_col,
                 )
-            else:
-                break
+            while _is_digit(self._current_char()):
+                chars.append(self._advance() or "")
+
+        if self._current_char() == "." or _is_identifier_start(self._current_char()):
+            bad_lexeme = self._consume_invalid_number_tail(chars)
+            raise LexerError(
+                f"Invalid number literal '{bad_lexeme}'",
+                start_line,
+                start_col,
+            )
 
         lexeme = "".join(chars)
         value: int | float = float(lexeme) if has_dot else int(lexeme)

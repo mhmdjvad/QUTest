@@ -1,0 +1,2 @@
+LET count: NUMBER = "hello";
+PRINT(count);

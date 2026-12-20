@@ -1,0 +1,3 @@
+LET numerator: NUMBER = 10;
+LET denominator: NUMBER = 0;
+PRINT(numerator / denominator);

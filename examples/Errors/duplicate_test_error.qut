@@ -1,0 +1,9 @@
+TEST "Addition Test" {
+    EXPECT 2 + 2 == 4;
+}
+
+TEST "Addition Test" {
+    EXPECT 3 + 3 == 6;
+}
+
+RUN "Addition Test";

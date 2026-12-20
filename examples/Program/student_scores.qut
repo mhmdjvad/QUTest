@@ -1,0 +1,91 @@
+LET passingGrade: NUMBER = getPassingGrade();
+LET defaultBonus = 2.5;
+LET suiteTitle: STRING = "QUTest \"Student Scores\" Suite";
+LET active: BOOLEAN = TRUE;
+LET globalScore: NUMBER = 10;
+
+FUNCTION getPassingGrade() {
+    RETURN 12;
+}
+
+FUNCTION announce(label: STRING, show: BOOLEAN) {
+    IF (show) {
+        PRINT(label);
+    } ELSE {
+        RETURN;
+    }
+    RETURN;
+}
+
+FUNCTION sumScores(count: NUMBER, step: NUMBER) {
+    LET total: NUMBER = 0;
+    LET current: NUMBER = 1;
+    WHILE (current <= count) {
+        SET total = total + (current * step);
+        SET current = current + 1;
+    }
+    RETURN total;
+}
+
+FUNCTION applyBonus(baseScore, extra: NUMBER) {
+    LET adjusted: NUMBER = baseScore + extra;
+    IF (adjusted > 20) {
+        RETURN 20;
+    } ELSE {
+        RETURN adjusted;
+    }
+}
+
+FUNCTION formatBanner(name: STRING) {
+    RETURN "Student: " + name;
+}
+
+announce(suiteTitle, active);
+PRINT(formatBanner("Ali"));
+PRINT(+passingGrade);
+PRINT(-(passingGrade - 2));
+
+TEST "Score Computation And Bonus" {
+    INPUT base = 16;
+    INPUT bonus = defaultBonus;
+    LET rawTotal = sumScores(3, 2);
+    LET finalScore: NUMBER = applyBonus(base, bonus);
+    LET cappedScore: NUMBER = applyBonus(19, 5);
+
+    EXPECT rawTotal == 12;
+    EXPECT finalScore == 18.5;
+    EXPECT cappedScore == 20;
+    EXPECT finalScore >= passingGrade;
+    EXPECT finalScore > 15;
+    EXPECT finalScore < 20;
+    EXPECT finalScore <= 18.5;
+    EXPECT formatBanner("Sara") != formatBanner("Ali");
+    EXPECT formatBanner("Sara") == "Student: Sara";
+    EXPECT active == TRUE;
+}
+
+TEST "Isolation And Repeated Loop" {
+    INPUT globalScore = 5;
+    LET counter: NUMBER = 0;
+    REPEAT (3) {
+        LET stepValue: NUMBER = 2;
+        SET counter = counter + stepValue;
+    }
+    IF (globalScore < 10) {
+        SET globalScore = globalScore + counter;
+    } ELSE {
+        SET globalScore = 0;
+    }
+    EXPECT globalScore == 11;
+    EXPECT counter == 6;
+}
+
+TEST "Global Scope Remains Unchanged" {
+    EXPECT globalScore == 10;
+    EXPECT -(-globalScore) == 10;
+}
+
+RUN "Score Computation And Bonus";
+RUN "Isolation And Repeated Loop";
+RUN "Isolation And Repeated Loop";
+RUN "Global Scope Remains Unchanged";
