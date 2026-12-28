@@ -43,7 +43,7 @@ def _is_identifier_part(ch: str | None) -> bool:
 
 class Lexer:
     """Character-by-character lexical analyzer for the QUTest language."""
-
+    # مدیریت وضعیت و حرکت روی متن
     def __init__(self, source: str) -> None:
         self.source = source
         self.length = len(source)
@@ -78,6 +78,8 @@ class Lexer:
         while self._current_char() in (" ", "\t", "\r", "\n"):
             self._advance()
 
+
+    #تشخیص و خواندن توکن‌ها
     def _consume_invalid_number_tail(self, chars: list[str]) -> str:
         while True:
             curr = self._current_char()
@@ -248,6 +250,8 @@ class Lexer:
         self._advance()
         raise LexerError(f"Unexpected character {curr!r}", start_line, start_col)
 
+
+    # کنترل اصلی و خروجی
     def next_token(self) -> Token:
         """Scan and return the next token from the source string."""
         self._skip_whitespace()

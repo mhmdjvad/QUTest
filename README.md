@@ -117,7 +117,9 @@ QUTest/
 │   └── fail.mini               # نمونهٔ تست ناموفق (نمایش خط/ستون EXPECT)
 ├── docs/
 │   ├── Grammers.md             # سند طراحی گرامر زبان (فارسی)
-│   └── language_contract.md    # قرارداد کامل زبان، EBNF، Tokenها، AST، Parser و Runtime
+│   ├── language_contract.md    # قرارداد کامل زبان، EBNF، Tokenها، AST، Parser و Runtime
+│   ├── Final Explaination.md   # راهنمای جامع تمامی کدهای پروژه، نحوه اجرا و خروجی‌های واقعی (Markdown)
+│   └── Final Explaination.pdf  # نسخه PDF راهنمای جامع تمامی کدهای پروژه
 └── README.md
 ```
 
@@ -249,14 +251,15 @@ FAIL: addition fails
 
 | عضو گروه | بخش‌های اصلی |
 |---|---|
-| **محمدجواد** | طراحی گرامر و قرارداد زبان ([docs/language_contract.md](docs/language_contract.md))، Lexer (`tokens.py`، `lexer.py`)، AST (`ast_nodes.py`)، Parser (`parser.py`)، تست‌های `test_parser.py`، برنامه‌های نمونه و مستندات |
-| **علی** | تحلیل‌گر معنایی (`semantic.py`)، مفسر tree-walking (`interpreter.py`)، تست‌های `test_semantic.py` و `test_interpreter.py` و گزینه‌های `--check` و `--run` |
-| **پوریا** | مدل‌های دامنهٔ تست (`TestCase` و `TestResult` در `domain.py`)، گزارش خط/ستون شکست `EXPECT` در CLI، تست‌های `test_domain.py` و `test_integration.py` و نمونه‌های `pass.mini` و `fail.mini` |
+| **mhmdjvad** | طراحی گرامر و قرارداد زبان ([docs/language_contract.md](docs/language_contract.md))، Lexer (`tokens.py`، `lexer.py`)، AST (`ast_nodes.py`)، Parser (`parser.py`)، تست‌های `test_parser.py`، برنامه‌های نمونه و مستندات |
+| **AliSalsali** | تحلیل‌گر معنایی (`semantic.py`)، مفسر tree-walking (`interpreter.py`)، تست‌های `test_semantic.py` و `test_interpreter.py` و گزینه‌های `--check` و `--run` |
+| **porya13** | مدل‌های دامنهٔ تست (`TestCase` و `TestResult` در `domain.py`)، گزارش خط/ستون شکست `EXPECT` در CLI، تست‌های `test_domain.py` و `test_integration.py` و نمونه‌های `pass.mini` و `fail.mini` |
 
 ---
 
 ## مستندات
 
+- [docs/Final Explaination.md](docs/Final%20Explaination.md) ([نسخه PDF](docs/Final%20Explaination.pdf)): **مرجع اصلی توضیحات پروژه** — تمام توضیحات مربوط به کدهای پروژه (`src/` و `tests/`)، معماری، نحوه اجرا، کدهای خروج، تصمیم‌های طراحی و نمونه خروجی‌های واقعی در این مسیر قرار دارد.
 - [docs/Grammers.md](docs/Grammers.md): سند طراحی گرامر زبان (فارسی)
 - [docs/language_contract.md](docs/language_contract.md): قرارداد فنی زبان، EBNF، Tokenها، AST، Parser و جزئیات Semantic/Interpreter
 
@@ -266,4 +269,4 @@ FAIL: addition fails
 
 در این پروژه، پیاده‌سازی کدها با کمک Agentهای هوش مصنوعی (**Antigravity** و **Codex**) انجام شده است. مدیریت کدها، مدیریت تسک‌ها، طراحی معماری و ساختار پروژه، تصمیم‌گیری‌های فنی و طراحی کلی زبان و مفسر تماماً بر عهدهٔ اعضای تیم بوده است.
 
-با تشکر ویژه از دستیار پوریا، **E.D.I.T.H**، که نقش مؤثری در هماهنگی بین اعضای تیم داشت.
+با تشکر ویژه از دستیار porya13، **E.D.I.T.H**، که نقش مؤثری در هماهنگی بین اعضای تیم داشت.
